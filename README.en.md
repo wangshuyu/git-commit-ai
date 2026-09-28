@@ -1,48 +1,51 @@
-# AI-Commit (VS Code Extension)
+# AI-Commit
 
-A lightweight and practical VS Code extension that analyzes your local changes (Working Tree Diff) using Large Language Models (LLMs) and generates standard Conventional Commits messages directly into your Source Control input box (**fill only, no auto-commit**).
-
----
-
-## 🌟 Key Features
-
-- **Working Tree First**: No need to manually stage changes (`git add`). Click the button to inspect unstaged changes directly (falls back to staged diff if unstaged is empty).
-- **Seamless SCM Integration**: Conveniently placed in the Source Control title menu bar with dynamic loading states.
-- **Safe & Predictable**: Only fills the generated text into the commit message box without executing commits automatically.
-- **OpenAI Compatible**: Supports SiliconFlow by default, and works with DeepSeek, OpenRouter, local Ollama, etc.
+A lightweight VS Code extension that automatically analyzes your local Git changes using Large Language Models (LLMs) and generates standardized Chinese Conventional Commits messages directly into the Source Control input box (**fill only, never auto-commit**).
 
 ---
 
-## 📦 Installation & Setup
+## 💡 Code Workflow & Mechanics
 
-### Method 1: Install from VSIX
-1. Download the `ai-commit-0.0.1.vsix` package;
-2. Press `Ctrl + Shift + P` (or `Cmd + Shift + P` on macOS) in VS Code;
-3. Choose **`Extensions: Install from VSIX...`**;
-4. Select the `.vsix` file to install.
+Based strictly on [src/extension.ts](file:///e:/Gitee/ai-commit/src/extension.ts):
 
-> Or install via command line:
-> ```bash
-> code --install-extension ai-commit-0.0.1.vsix
-> ```
-
-### Method 2: Development Run
-1. Open this repository in VS Code;
-2. Install dependencies and compile:
-   ```bash
-   npm install
-   npm run compile
-   ```
-3. Press `F5` to launch Extension Development Host.
+1. **Git Integration**: Leverages VS Code's built-in Git extension (`vscode.git`) to access the active workspace repository.
+2. **Two-Stage Diff Extraction**:
+   - **Working Tree First**: Runs `repo.diff(false)` to capture unstaged modifications directly;
+   - **Staged Fallback**: If unstaged changes are empty, checks `repo.diff(true)` for staged changes;
+   - **Truncation Safety**: Slices diff to the first 6,000 characters to prevent context overflow.
+3. **Prompt Specification**:
+   - Output language: Simplified Chinese;
+   - Follows **Conventional Commits** format (`feat: ...`, `fix: ...`, `refactor: ...`);
+   - Returns commit text only, without markdown fences or pleasantries.
+4. **State & Request Handling**:
+   - Sets context `aiCommit.isGenerating = true` to replace the action button with a spinning spinner (`$(loading~spin)`) during generation;
+   - Sends standard OpenAI-compatible `/chat/completions` request (`temperature: 0.1`);
+   - Automatically injects OpenRouter headers if `openrouter.ai` is detected in the endpoint;
+   - Sets `repo.inputBox.value = message` and resets status in `finally`.
 
 ---
 
-## ⚙️ Settings
+## ⚙️ Configuration
 
 Search `aiCommit` in VS Code Settings:
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `aiCommit.apiUrl` | `string` | `https://api.siliconflow.cn/v1/chat/completions` | Full endpoint URL (OpenAI-compatible) |
-| `aiCommit.apiKey` | `string` | `""` | API Key (optional when using local Ollama) |
-| `aiCommit.model` | `string` | `Qwen/Qwen2.5-Coder-7B-Instruct` | Model name |
+| `aiCommit.apiUrl` | `string` | `https://api.openai.com/v1/chat/completions` | Full endpoint URL (OpenAI-compatible) |
+| `aiCommit.apiKey` | `string` | `""` | API Key (can be empty for `localhost` / `127.0.0.1`) |
+| `aiCommit.model` | `string` | `""` | Model name (e.g. `gpt-4o-mini`, `deepseek-chat`, `Qwen/Qwen2.5-Coder-7B-Instruct`) |
+
+---
+
+## 📦 Installation & Usage
+
+### Install via VSIX
+1. Package or obtain `ai-commit-0.0.1.vsix`;
+2. Open VS Code, press `Ctrl + Shift + P` -> choose **`Extensions: Install from VSIX...`**;
+3. Select `ai-commit-0.0.1.vsix` to install.
+
+### Usage
+1. Make code changes in your workspace;
+2. Open the **Source Control** panel;
+3. Click the **✨ (AI Generate Commit Message)** button above the input box;
+4. Review the generated message and commit manually.
