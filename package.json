@@ -1,0 +1,80 @@
+{
+  "name": "ai-commit",
+  "displayName": "AI-Commit",
+  "description": "一键分析本地未暂存修改并生成 Commit 备注",
+  "version": "0.0.1",
+  "publisher": "wangshuyu",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "ai-commit.generate",
+        "title": "AI 生成提交备注",
+        "icon": "$(sparkle)"
+      },
+      {
+        "command": "ai-commit.generating",
+        "title": "正在分析并生成 Commit 备注...",
+        "icon": "$(loading~spin)"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "ai-commit.generate",
+          "when": "!aiCommit.isGenerating",
+          "group": "navigation"
+        },
+        {
+          "command": "ai-commit.generating",
+          "when": "aiCommit.isGenerating",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "AI-Commit",
+      "properties": {
+        "aiCommit.apiUrl": {
+          "type": "string",
+          "default": "https://api.openai.com/v1/chat/completions",
+          "description": "兼容OpenAI_API(全路径)"
+        },
+        "aiCommit.apiKey": {
+          "type": "string",
+          "default": "",
+          "description": "API 密钥"
+        },
+        "aiCommit.model": {
+          "type": "string",
+          "default": "",
+          "description": "模型名称"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package",
+    "compile": "webpack",
+    "watch": "webpack --watch",
+    "package": "webpack --mode production --devtool hidden-source-map",
+    "compile-tests": "tsc -p . --outDir out",
+    "watch-tests": "tsc -p . -w --outDir out"
+  },
+  "devDependencies": {
+    "@types/node": "18.x",
+    "@types/vscode": "^1.80.0",
+    "ts-loader": "^9.4.4",
+    "typescript": "^5.1.6",
+    "webpack": "^5.88.2",
+    "webpack-cli": "^5.1.4"
+  }
+}
