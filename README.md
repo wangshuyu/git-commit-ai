@@ -38,35 +38,8 @@
 > **注意**：如果 `apiUrl` 不是本地地址（不含 `localhost` 或 `127.0.0.1`），插件会校验 `apiKey` 不能为空。
 
 ### 常见服务商配置示例
-
-#### 1. 硅基流动（SiliconFlow）
-```json
-{
-  "aiCommit.apiUrl": "https://api.siliconflow.cn/v1/chat/completions",
-  "aiCommit.apiKey": "sk-xxxxxxxx",
-  "aiCommit.model": "Qwen/Qwen2.5-Coder-7B-Instruct"
-}
-```
-
-#### 2. DeepSeek 官方 API
-```json
-{
-  "aiCommit.apiUrl": "https://api.deepseek.com/chat/completions",
-  "aiCommit.apiKey": "sk-xxxxxxxx",
-  "aiCommit.model": "deepseek-chat"
-}
-```
-
-#### 3. 本地 Ollama（免 API Key）
-```json
-{
-  "aiCommit.apiUrl": "http://localhost:11434/v1/chat/completions",
-  "aiCommit.apiKey": "",
-  "aiCommit.model": "qwen2.5-coder:7b"
-}
-```
-
-#### 4. OpenAI 官方
+ 
+#### 1. OpenAI 官方
 ```json
 {
   "aiCommit.apiUrl": "https://api.openai.com/v1/chat/completions",
