@@ -1,9 +1,10 @@
 {
   "name": "ai-commit",
-  "displayName": "AI-Commit",
+  "displayName": "Git Ai Commit",
   "description": "一键分析本地未暂存修改并生成 Commit 备注",
-  "version": "0.0.1",
+  "version": "1.0.1",
   "publisher": "wangshuyu",
+  "icon": "icon.png",
   "engines": {
     "vscode": "^1.80.0"
   },
@@ -41,7 +42,7 @@
       ]
     },
     "configuration": {
-      "title": "AI-Commit",
+      "title": "Git Ai Commit",
       "properties": {
         "aiCommit.apiUrl": {
           "type": "string",

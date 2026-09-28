@@ -1,4 +1,4 @@
-# AI-Commit
+# Git Ai Commit
 
 A lightweight VS Code extension that automatically analyzes your local Git changes using Large Language Models (LLMs) and generates standardized Chinese Conventional Commits messages directly into the Source Control input box (**fill only, never auto-commit**).
 
@@ -40,9 +40,9 @@ Search `aiCommit` in VS Code Settings:
 ## 📦 Installation & Usage
 
 ### Install via VSIX
-1. Package or obtain `ai-commit-0.0.1.vsix`;
+1. Package or obtain `ai-commit-1.0.1.vsix`;
 2. Open VS Code, press `Ctrl + Shift + P` -> choose **`Extensions: Install from VSIX...`**;
-3. Select `ai-commit-0.0.1.vsix` to install.
+3. Select `ai-commit-1.0.1.vsix` to install.
 
 ### Usage
 1. Make code changes in your workspace;

@@ -79,7 +79,7 @@ ${diff.slice(0, 6000)}
     }
     if (apiUrl.includes('openrouter.ai')) {
         headers['HTTP-Referer'] = 'https://github.com/wangshuyu/ai-commit';
-        headers['X-OpenRouter-Title'] = 'AI-Commit';
+        headers['X-OpenRouter-Title'] = 'Git Ai Commit';
     }
 
     const res = await fetch(apiUrl, {

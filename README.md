@@ -1,4 +1,4 @@
-# AI-Commit
+# Git Ai Commit
 
 一款专为 VS Code 设计的轻量级 Git 提交备注生成插件。基于大语言模型自动分析本地代码改动，智能生成规范的中文 Conventional Commits 提交备注，并自动填充至源代码管理输入框（**仅填充文本，绝不自动提交**）。
 
@@ -55,7 +55,7 @@
 ### 安装方式
 
 #### 方式 A：使用 VSIX 安装包
-1. 在项目根目录打包或获取 `ai-commit-0.0.1.vsix`；
+1. 在项目根目录打包或获取 `ai-commit-1.0.1.vsix`；
 2. VS Code 中按 `Ctrl + Shift + P` -> 输入并执行 **`Extensions: Install from VSIX...`**；
 3. 选择该 `.vsix` 文件完成安装。
 
