@@ -55,7 +55,7 @@
 ### 安装方式
 
 #### 方式 A：使用 VSIX 安装包
-1. 在项目根目录打包或获取 `ai-commit-1.0.1.vsix`；
+1. 在项目根目录打包或获取 `ai-commit-1.0.2.vsix`；
 2. VS Code 中按 `Ctrl + Shift + P` -> 输入并执行 **`Extensions: Install from VSIX...`**；
 3. 选择该 `.vsix` 文件完成安装。
 

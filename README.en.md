@@ -40,9 +40,9 @@ Search `aiCommit` in VS Code Settings:
 ## 📦 Installation & Usage
 
 ### Install via VSIX
-1. Package or obtain `ai-commit-1.0.1.vsix`;
+1. Package or obtain `ai-commit-1.0.2.vsix`;
 2. Open VS Code, press `Ctrl + Shift + P` -> choose **`Extensions: Install from VSIX...`**;
-3. Select `ai-commit-1.0.1.vsix` to install.
+3. Select `ai-commit-1.0.2.vsix` to install.
 
 ### Usage
 1. Make code changes in your workspace;

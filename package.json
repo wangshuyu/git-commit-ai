@@ -2,7 +2,7 @@
   "name": "ai-commit",
   "displayName": "Git Ai Commit",
   "description": "一键分析本地未暂存修改并生成 Commit 备注",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "wangshuyu",
   "icon": "icon.png",
   "engines": {
