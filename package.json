@@ -25,6 +25,10 @@
         "command": "ai-commit.generating",
         "title": "正在分析并生成 Commit 备注...",
         "icon": "$(loading~spin)"
+      },
+      {
+        "command": "ai-commit.showLog",
+        "title": "Git Ai Commit: 查看输出日志"
       }
     ],
     "menus": {

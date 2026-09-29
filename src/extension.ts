@@ -1,9 +1,14 @@
 import * as vscode from 'vscode';
 
+const outputChannel = vscode.window.createOutputChannel('Git Ai Commit');
+
 export function activate(context: vscode.ExtensionContext) {
     const disposable = vscode.commands.registerCommand('ai-commit.generate', async () => {
+        outputChannel.appendLine(`\n[${new Date().toLocaleTimeString()}] 开始执行生成提交备注...`);
+
         const gitExtension = vscode.extensions.getExtension('vscode.git')?.exports;
         if (!gitExtension) {
+            outputChannel.appendLine('[ERROR] 未检测到 VS Code Git 扩展');
             vscode.window.showErrorMessage('未检测到 VS Code Git 扩展');
             return;
         }
@@ -11,6 +16,7 @@ export function activate(context: vscode.ExtensionContext) {
         const git = gitExtension.getAPI(1);
         const repo = git.repositories[0];
         if (!repo) {
+            outputChannel.appendLine('[ERROR] 当前工作区没有打开的 Git 仓库');
             vscode.window.showErrorMessage('当前工作区没有打开的 Git 仓库');
             return;
         }
@@ -24,16 +30,24 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         if (!diff || diff.trim() === '') {
+            outputChannel.appendLine('[WARN] 当前本地没有任何代码修改 (未暂存与暂存区均为空)');
             vscode.window.showWarningMessage('当前本地没有任何代码修改！');
             return;
         }
 
         const config = vscode.workspace.getConfiguration('aiCommit');
-        const apiUrl = config.get<string>('apiUrl') || 'https://api.siliconflow.cn/v1/chat/completions';
+        const apiUrl = config.get<string>('apiUrl') || 'https://api.openai.com/v1/chat/completions';
         const apiKey = config.get<string>('apiKey') || '';
-        const model = config.get<string>('model') || 'Qwen/Qwen2.5-Coder-7B-Instruct';
+        const model = config.get<string>('model') || '';
+
+        const maskedKey = apiKey ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}` : '(未配置)';
+        outputChannel.appendLine(`[CONFIG] apiUrl: ${apiUrl}`);
+        outputChannel.appendLine(`[CONFIG] model: ${model || '(未指定)'}`);
+        outputChannel.appendLine(`[CONFIG] apiKey: ${maskedKey}`);
+        outputChannel.appendLine(`[INFO] diff 字符长度: ${diff.length}`);
 
         if (!apiKey && !apiUrl.includes('localhost') && !apiUrl.includes('127.0.0.1')) {
+            outputChannel.appendLine('[ERROR] 非本地请求必须配置 aiCommit.apiKey');
             vscode.window.showErrorMessage('请先在 VS Code 设置中配置 aiCommit.apiKey');
             return;
         }
@@ -42,8 +56,14 @@ export function activate(context: vscode.ExtensionContext) {
         try {
             const message = await generateCommitMessage(apiUrl, apiKey, model, diff);
             repo.inputBox.value = message;
+            outputChannel.appendLine(`[SUCCESS] 成功生成备注并填入输入框: \n${message}`);
         } catch (err: any) {
-            vscode.window.showErrorMessage(`生成失败: ${err.message}`);
+            const errMsg = err?.message || String(err);
+            outputChannel.appendLine(`[ERROR] 生成失败: ${errMsg}`);
+            const action = await vscode.window.showErrorMessage(`生成失败: ${errMsg}`, '查看详细日志');
+            if (action === '查看详细日志') {
+                outputChannel.show(true);
+            }
         } finally {
             await vscode.commands.executeCommand('setContext', 'aiCommit.isGenerating', false);
         }
@@ -53,7 +73,7 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.window.showInformationMessage('正在分析并生成 Commit 备注，请稍候...');
     });
 
-    context.subscriptions.push(disposable, dummyDisposable);
+    context.subscriptions.push(disposable, dummyDisposable, outputChannel);
 }
 
 async function generateCommitMessage(apiUrl: string, apiKey: string, model: string, diff: string): Promise<string> {
@@ -82,24 +102,52 @@ ${diff.slice(0, 6000)}
         headers['X-OpenRouter-Title'] = 'Git Ai Commit';
     }
 
-    const res = await fetch(apiUrl, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-            model: model,
-            messages: [{ role: 'user', content: prompt }],
-            temperature: 0.1
-        })
-    });
+    const payload = {
+        model: model,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.1
+    };
+
+    outputChannel.appendLine(`[REQUEST] 发起 POST 请求至: ${apiUrl}`);
+
+    let res: Response;
+    try {
+        res = await fetch(apiUrl, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+        });
+    } catch (networkErr: any) {
+        outputChannel.appendLine(`[ERROR] 网络请求连接失败: ${networkErr.message}`);
+        throw new Error(`网络连接失败: ${networkErr.message}（请检查 apiUrl 是否可直连或需代理）`);
+    }
 
     if (!res.ok) {
-        throw new Error(`API 响应错误 [${res.status}]: ${res.statusText}`);
+        let errorDetail = '';
+        try {
+            errorDetail = await res.text();
+            outputChannel.appendLine(`[RESPONSE ERROR] HTTP ${res.status} ${res.statusText}\n${errorDetail}`);
+        } catch (_) {
+            errorDetail = res.statusText;
+        }
+
+        // 尝试从返回的 JSON 中提取清晰的错误消息
+        let parsedMessage = '';
+        try {
+            const parsed = JSON.parse(errorDetail);
+            parsedMessage = parsed?.error?.message || parsed?.message || errorDetail;
+        } catch {
+            parsedMessage = errorDetail;
+        }
+
+        throw new Error(`[HTTP ${res.status}] ${parsedMessage}`);
     }
 
     const data: any = await res.json();
     const content = data.choices?.[0]?.message?.content;
     if (!content) {
-        throw new Error('模型未返回有效内容');
+        outputChannel.appendLine(`[RESPONSE] 返回载荷无 choices[0].message.content: ${JSON.stringify(data)}`);
+        throw new Error('模型未返回有效内容，请检查所用模型是否支持 /chat/completions');
     }
 
     return content.trim();
