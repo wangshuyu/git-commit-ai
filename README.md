@@ -8,7 +8,7 @@
 
 根据代码实现（[src/extension.ts](file:///e:/Gitee/ai-commit/src/extension.ts)）：
 
-1. **依赖检测**：读取 VS Code 内置 `vscode.git` 扩展与当前打开的工作区仓库。
+1. **依赖检测**：读取 VS Code 内置 `vscode.git` 扩展与当前打开的工作区仓库。 
 2. **两级 Diff 提取机制**：
    - **优先工作区未暂存修改**：执行 `repo.diff(false)`，免去频繁手动点击 `+` 暂存的操作；
    - **暂存区降级兜底**：若未暂存内容为空，自动检测暂存区修改 `repo.diff(true)`；
