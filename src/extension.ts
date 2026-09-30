@@ -35,10 +35,11 @@ export function activate(context: vscode.ExtensionContext) {
             return;
         }
 
-        const config = vscode.workspace.getConfiguration('aiCommit');
-        const apiUrl = config.get<string>('apiUrl') || 'https://api.openai.com/v1/chat/completions';
-        const apiKey = config.get<string>('apiKey') || '';
-        const model = config.get<string>('model') || '';
+        const config = vscode.workspace.getConfiguration('gitAiCommit');
+        const legacyConfig = vscode.workspace.getConfiguration('aiCommit');
+        const apiUrl = config.get<string>('apiUrl') || legacyConfig.get<string>('apiUrl') || 'https://api.openai.com/v1/chat/completions';
+        const apiKey = config.get<string>('apiKey') || legacyConfig.get<string>('apiKey') || '';
+        const model = config.get<string>('model') || legacyConfig.get<string>('model') || '';
 
         const maskedKey = apiKey ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}` : '(未配置)';
         outputChannel.appendLine(`[CONFIG] apiUrl: ${apiUrl}`);
@@ -47,12 +48,12 @@ export function activate(context: vscode.ExtensionContext) {
         outputChannel.appendLine(`[INFO] diff 字符长度: ${diff.length}`);
 
         if (!apiKey && !apiUrl.includes('localhost') && !apiUrl.includes('127.0.0.1')) {
-            outputChannel.appendLine('[ERROR] 非本地请求必须配置 aiCommit.apiKey');
-            vscode.window.showErrorMessage('请先在 VS Code 设置中配置 aiCommit.apiKey');
+            outputChannel.appendLine('[ERROR] 非本地请求必须配置 gitAiCommit.apiKey');
+            vscode.window.showErrorMessage('请先在 VS Code 设置中配置 gitAiCommit.apiKey');
             return;
         }
 
-        await vscode.commands.executeCommand('setContext', 'aiCommit.isGenerating', true);
+        await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', true);
         try {
             const message = await generateCommitMessage(apiUrl, apiKey, model, diff);
             repo.inputBox.value = message;
@@ -65,7 +66,7 @@ export function activate(context: vscode.ExtensionContext) {
                 outputChannel.show(true);
             }
         } finally {
-            await vscode.commands.executeCommand('setContext', 'aiCommit.isGenerating', false);
+            await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', false);
         }
     });
 
@@ -98,7 +99,7 @@ ${diff.slice(0, 6000)}
         headers['Authorization'] = `Bearer ${apiKey}`;
     }
     if (apiUrl.includes('openrouter.ai')) {
-        headers['HTTP-Referer'] = 'https://github.com/wangshuyu/ai-commit';
+        headers['HTTP-Referer'] = 'https://gitee.com/wangshuyu/ai-commit';
         headers['X-OpenRouter-Title'] = 'Git Ai Commit';
     }
 
