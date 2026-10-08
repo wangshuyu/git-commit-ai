@@ -1,8 +1,8 @@
 {
-  "name": "ai-commit",
-  "displayName": "Git Ai Commit",
+  "name": "shuyu-ai-commit",
+  "displayName": "shuyu - AI Commit",
   "description": "一键分析本地未暂存修改并生成 Commit 备注",
-  "version": "1.0.4",
+  "version": "1.0.6",
   "publisher": "MogoVsixRightMenu1",
   "icon": "icon.png",
   "repository": {
@@ -21,38 +21,36 @@
   "contributes": {
     "commands": [
       {
-        "command": "ai-commit.generate",
-        "title": "AI 生成提交备注",
-        "title": "Git Ai Commit: AI 生成提交备注",
+        "command": "shuyu-ai-commit.generate",
+        "title": "shuyu - AI Commit: AI 生成提交备注",
         "icon": "$(sparkle)"
       },
       {
-        "command": "ai-commit.generating",
-        "title": "正在分析并生成 Commit 备注...",
-        "title": "Git Ai Commit: 正在分析并生成 Commit 备注...",
+        "command": "shuyu-ai-commit.generating",
+        "title": "shuyu - AI Commit: 正在分析并生成 Commit 备注...",
         "icon": "$(loading~spin)"
       },
       {
-        "command": "ai-commit.showLog",
-        "title": "Git Ai Commit: 查看输出日志"
+        "command": "shuyu-ai-commit.showLog",
+        "title": "shuyu - AI Commit: 查看输出日志"
       }
     ],
     "menus": {
       "scm/title": [
         {
-          "command": "ai-commit.generate",
+          "command": "shuyu-ai-commit.generate",
           "when": "!gitAiCommit.isGenerating",
           "group": "navigation"
         },
         {
-          "command": "ai-commit.generating",
+          "command": "shuyu-ai-commit.generating",
           "when": "gitAiCommit.isGenerating",
           "group": "navigation"
         }
       ]
     },
     "configuration": {
-      "title": "Git Ai Commit",
+      "title": "shuyu - AI Commit",
       "properties": {
         "gitAiCommit.apiUrl": {
           "type": "string",
@@ -68,6 +66,12 @@
           "type": "string",
           "default": "",
           "description": "模型名称"
+        },
+        "gitAiCommit.prompt": {
+          "type": "string",
+          "editPresentation": "multilineText",
+          "default": "你是一个专业的代码审查助手。请根据以下代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。\n\n要求：\n1. 语言必须为中文（简体中文）。\n2. 遵循 Conventional Commits 规范，例如：\n   feat: 增加用户登录接口\n   fix: 修复订单金额计算错误\n   refactor: 优化商品列表查询性能\n3. 概括核心修改内容，直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记或多余废话。\n\n代码差异内容如下：\n{diff}",
+          "description": "自定义提示词模板。支持使用 {diff} 作为代码修改差异的占位符（若不写 {diff} 则默认自动追加在末尾）。"
         }
       }
     }

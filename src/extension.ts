@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 const outputChannel = vscode.window.createOutputChannel('Git Ai Commit');
 
 export function activate(context: vscode.ExtensionContext) {
-    const disposable = vscode.commands.registerCommand('ai-commit.generate', async () => {
+    const generateHandler = async () => {
         outputChannel.appendLine(`\n[${new Date().toLocaleTimeString()}] 开始执行生成提交备注...`);
 
         const gitExtension = vscode.extensions.getExtension('vscode.git')?.exports;
@@ -41,6 +41,21 @@ export function activate(context: vscode.ExtensionContext) {
         const apiKey = config.get<string>('apiKey') || legacyConfig.get<string>('apiKey') || '';
         const model = config.get<string>('model') || legacyConfig.get<string>('model') || '';
 
+        const defaultPrompt = `你是一个专业的代码审查助手。请根据以下代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。
+
+要求：
+1. 语言必须为中文（简体中文）。
+2. 遵循 Conventional Commits 规范，例如：
+   feat: 增加用户登录接口
+   fix: 修复订单金额计算错误
+   refactor: 优化商品列表查询性能
+3. 概括核心修改内容，直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记或多余废话。
+
+代码差异内容如下：
+{diff}`;
+
+        const promptTemplate = config.get<string>('prompt') || legacyConfig.get<string>('prompt') || defaultPrompt;
+
         const maskedKey = apiKey ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}` : '(未配置)';
         outputChannel.appendLine(`[CONFIG] apiUrl: ${apiUrl}`);
         outputChannel.appendLine(`[CONFIG] model: ${model || '(未指定)'}`);
@@ -55,7 +70,7 @@ export function activate(context: vscode.ExtensionContext) {
 
         await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', true);
         try {
-            const message = await generateCommitMessage(apiUrl, apiKey, model, diff);
+            const message = await generateCommitMessage(apiUrl, apiKey, model, diff, promptTemplate);
             repo.inputBox.value = message;
             outputChannel.appendLine(`[SUCCESS] 成功生成备注并填入输入框: \n${message}`);
         } catch (err: any) {
@@ -68,29 +83,50 @@ export function activate(context: vscode.ExtensionContext) {
         } finally {
             await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', false);
         }
-    });
+    };
 
-    const dummyDisposable = vscode.commands.registerCommand('ai-commit.generating', () => {
+    const generatingHandler = () => {
         vscode.window.showInformationMessage('正在分析并生成 Commit 备注，请稍候...');
-    });
+    };
 
-    context.subscriptions.push(disposable, dummyDisposable, outputChannel);
+    const showLogHandler = () => {
+        outputChannel.show(true);
+    };
+
+    const disposable = vscode.commands.registerCommand('shuyu-ai-commit.generate', generateHandler);
+    const legacyDisposable1 = vscode.commands.registerCommand('git-ai-commit.generate', generateHandler);
+    const legacyDisposable2 = vscode.commands.registerCommand('ai-commit.generate', generateHandler);
+
+    const dummyDisposable = vscode.commands.registerCommand('shuyu-ai-commit.generating', generatingHandler);
+    const legacyDummyDisposable1 = vscode.commands.registerCommand('git-ai-commit.generating', generatingHandler);
+    const legacyDummyDisposable2 = vscode.commands.registerCommand('ai-commit.generating', generatingHandler);
+
+    const showLogDisposable = vscode.commands.registerCommand('shuyu-ai-commit.showLog', showLogHandler);
+    const legacyShowLogDisposable1 = vscode.commands.registerCommand('git-ai-commit.showLog', showLogHandler);
+    const legacyShowLogDisposable2 = vscode.commands.registerCommand('ai-commit.showLog', showLogHandler);
+
+    context.subscriptions.push(
+        disposable,
+        legacyDisposable1,
+        legacyDisposable2,
+        dummyDisposable,
+        legacyDummyDisposable1,
+        legacyDummyDisposable2,
+        showLogDisposable,
+        legacyShowLogDisposable1,
+        legacyShowLogDisposable2,
+        outputChannel
+    );
 }
 
-async function generateCommitMessage(apiUrl: string, apiKey: string, model: string, diff: string): Promise<string> {
-    const prompt = `你是一个专业的代码审查助手。请根据以下代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。
-
-要求：
-1. 语言必须为中文（简体中文）。
-2. 遵循 Conventional Commits 规范，例如：
-   feat: 增加用户登录接口
-   fix: 修复订单金额计算错误
-   refactor: 优化商品列表查询性能
-3. 概括核心修改内容，直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记或多余废话。
-
-代码差异内容如下：
-${diff.slice(0, 6000)}
-`;
+async function generateCommitMessage(apiUrl: string, apiKey: string, model: string, diff: string, promptTemplate: string): Promise<string> {
+    const slicedDiff = diff.slice(0, 6000);
+    let prompt = promptTemplate;
+    if (prompt.includes('{diff}')) {
+        prompt = prompt.replace('{diff}', slicedDiff);
+    } else {
+        prompt = `${prompt}\n\n代码差异内容如下：\n${slicedDiff}`;
+    }
 
     const headers: Record<string, string> = {
         'Content-Type': 'application/json'
@@ -100,7 +136,7 @@ ${diff.slice(0, 6000)}
     }
     if (apiUrl.includes('openrouter.ai')) {
         headers['HTTP-Referer'] = 'https://gitee.com/wangshuyu/ai-commit';
-        headers['X-OpenRouter-Title'] = 'Git Ai Commit';
+        headers['X-OpenRouter-Title'] = 'AI Commit';
     }
 
     const payload = {

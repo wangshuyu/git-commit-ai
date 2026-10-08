@@ -1,4 +1,4 @@
-# Git Ai Commit
+# AI Commit (shuyu - AI Commit)
 
 一款专为 VS Code 设计的轻量级 Git 提交备注生成插件。基于大语言模型自动分析本地代码改动，智能生成规范的中文 Conventional Commits 提交备注，并自动填充至源代码管理输入框（**仅填充文本，绝不自动提交**）。
 
@@ -29,13 +29,14 @@
 
 ## ⚙️ 配置项说明（Configuration）
 
-在 VS Code 设置中搜索 `gitAiCommit`（或 `Git Ai Commit`）即可查看或修改以下选项：
+在 VS Code 设置中搜索 `gitAiCommit`（或 `AI Commit`）即可查看或修改以下选项：
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
 | `gitAiCommit.apiUrl` | `string` | `https://api.openai.com/v1/chat/completions` | 兼容 OpenAI 协议的 API 全路径地址 |
 | `gitAiCommit.apiKey` | `string` | `""` | API 密钥（本地 `localhost` / `127.0.0.1` 请求可留空） |
 | `gitAiCommit.model` | `string` | `""` | 调用的模型名称（例如 `gpt-4o-mini`、`deepseek-chat`、`Qwen/Qwen2.5-Coder-7B-Instruct` 等） |
+| `gitAiCommit.prompt` | `string` | 预设的中文 Conventional Commits 模板 | 自定义生成提示词模板。支持 `{diff}` 占位符（若不写则自动追加在末尾） |
 
 > **注意**：如果 `apiUrl` 不是本地地址（不含 `localhost` 或 `127.0.0.1`），插件会校验 `apiKey` 不能为空。插件同时向前兼容旧版 `aiCommit.*` 配置。
 
@@ -57,7 +58,7 @@
 ### 安装方式
 
 #### 方式 A：使用 VSIX 安装包
-1. 在项目根目录打包或获取 `ai-commit-1.0.4.vsix`；
+1. 在项目根目录打包或获取 `shuyu-ai-commit-1.0.6.vsix`；
 2. VS Code 中按 `Ctrl + Shift + P` -> 输入并执行 **`Extensions: Install from VSIX...`**；
 3. 选择该 `.vsix` 文件完成安装。
 
