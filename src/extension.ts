@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 
 const outputChannel = vscode.window.createOutputChannel('Git Ai Commit');
 
@@ -21,16 +22,25 @@ export function activate(context: vscode.ExtensionContext) {
             return;
         }
 
-        // 核心：优先抓取本地未暂存的修改 diff(false)
-        let diff = await repo.diff(false);
+        // 核心：抓取暂存区修改 diff(true)、未暂存修改 diff(false) 与未跟踪新增文件并合并
+        let stagedDiff = await repo.diff(true);
+        let unstagedDiff = await repo.diff(false);
+        let untrackedDiff = await getUntrackedDiff(repo);
+        let diff = [stagedDiff, unstagedDiff, untrackedDiff].filter(d => Boolean(d && d.trim())).join('\n');
 
-        // 如果未暂存为空，再检查暂存区 diff(true)
+        // 若仍为空，尝试刷新一次 Git 状态并二次检查（防 VS Code Git 扩展未及时刷新）
         if (!diff || diff.trim() === '') {
-            diff = await repo.diff(true);
+            if (typeof repo.status === 'function') {
+                await repo.status();
+                stagedDiff = await repo.diff(true);
+                unstagedDiff = await repo.diff(false);
+                untrackedDiff = await getUntrackedDiff(repo);
+                diff = [stagedDiff, unstagedDiff, untrackedDiff].filter(d => Boolean(d && d.trim())).join('\n');
+            }
         }
 
         if (!diff || diff.trim() === '') {
-            outputChannel.appendLine('[WARN] 当前本地没有任何代码修改 (未暂存与暂存区均为空)');
+            outputChannel.appendLine('[WARN] 当前本地没有任何代码修改 (暂存区、未暂存与未跟踪均为空)');
             vscode.window.showWarningMessage('当前本地没有任何代码修改！');
             return;
         }
@@ -40,8 +50,9 @@ export function activate(context: vscode.ExtensionContext) {
         const apiUrl = config.get<string>('apiUrl') || legacyConfig.get<string>('apiUrl') || 'https://api.openai.com/v1/chat/completions';
         const apiKey = config.get<string>('apiKey') || legacyConfig.get<string>('apiKey') || '';
         const model = config.get<string>('model') || legacyConfig.get<string>('model') || '';
+        const maxDiffLength = config.get<number>('maxDiffLength') || legacyConfig.get<number>('maxDiffLength') || 20000;
 
-        const defaultPrompt = `你是一个专业的代码审查助手。请根据以下代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。
+        const defaultPrompt = `你是一个专业的代码审查助手。请根据以下代码变更文件清单与代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。
 
 要求：
 1. 语言必须为中文（简体中文）。
@@ -49,7 +60,12 @@ export function activate(context: vscode.ExtensionContext) {
    feat: 增加用户登录接口
    fix: 修复订单金额计算错误
    refactor: 优化商品列表查询性能
-3. 概括核心修改内容，直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记或多余废话。
+3. 若涉及多个文件变更：
+   - 第一行输出总体核心概括（遵循 Conventional Commits 规范）；
+   - 随后空一行，逐行详细列出所有文件的具体修改要点（格式为："- 文件路径: 修改说明"）；
+   - 必须全面覆盖清单中的所有变更文件，严禁遗漏任何文件。
+4. 若仅单个简单文件微调，可直接输出单行提交备注。
+5. 直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记（禁止用 \`\`\` 包裹）或多余废话。
 
 代码差异内容如下：
 {diff}`;
@@ -60,7 +76,7 @@ export function activate(context: vscode.ExtensionContext) {
         outputChannel.appendLine(`[CONFIG] apiUrl: ${apiUrl}`);
         outputChannel.appendLine(`[CONFIG] model: ${model || '(未指定)'}`);
         outputChannel.appendLine(`[CONFIG] apiKey: ${maskedKey}`);
-        outputChannel.appendLine(`[INFO] diff 字符长度: ${diff.length}`);
+        outputChannel.appendLine(`[INFO] diff 原始字符长度: ${diff.length}, 限制长度: ${maxDiffLength}`);
 
         if (!apiKey && !apiUrl.includes('localhost') && !apiUrl.includes('127.0.0.1')) {
             outputChannel.appendLine('[ERROR] 非本地请求必须配置 gitAiCommit.apiKey');
@@ -70,7 +86,7 @@ export function activate(context: vscode.ExtensionContext) {
 
         await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', true);
         try {
-            const message = await generateCommitMessage(apiUrl, apiKey, model, diff, promptTemplate);
+            const message = await generateCommitMessage(apiUrl, apiKey, model, diff, promptTemplate, maxDiffLength);
             repo.inputBox.value = message;
             outputChannel.appendLine(`[SUCCESS] 成功生成备注并填入输入框: \n${message}`);
         } catch (err: any) {
@@ -119,13 +135,20 @@ export function activate(context: vscode.ExtensionContext) {
     );
 }
 
-async function generateCommitMessage(apiUrl: string, apiKey: string, model: string, diff: string, promptTemplate: string): Promise<string> {
-    const slicedDiff = diff.slice(0, 6000);
+async function generateCommitMessage(
+    apiUrl: string,
+    apiKey: string,
+    model: string,
+    diff: string,
+    promptTemplate: string,
+    maxDiffLength: number = 20000
+): Promise<string> {
+    const formattedDiff = processDiffBlocks(diff, maxDiffLength);
     let prompt = promptTemplate;
     if (prompt.includes('{diff}')) {
-        prompt = prompt.replace('{diff}', slicedDiff);
+        prompt = prompt.replace('{diff}', formattedDiff);
     } else {
-        prompt = `${prompt}\n\n代码差异内容如下：\n${slicedDiff}`;
+        prompt = `${prompt}\n\n代码差异内容如下：\n${formattedDiff}`;
     }
 
     const headers: Record<string, string> = {
@@ -188,6 +211,111 @@ async function generateCommitMessage(apiUrl: string, apiKey: string, model: stri
     }
 
     return content.trim();
+}
+
+async function getUntrackedDiff(repo: any): Promise<string> {
+    const untrackedChanges: any[] = repo?.state?.untrackedChanges || [];
+    if (!untrackedChanges.length) {
+        return '';
+    }
+
+    const diffBlocks: string[] = [];
+    for (const change of untrackedChanges) {
+        if (!change?.uri) {
+            continue;
+        }
+
+        try {
+            const relPath = path.relative(repo.rootUri.fsPath, change.uri.fsPath).replace(/\\/g, '/');
+            const fileData = await vscode.workspace.fs.readFile(change.uri);
+            if (fileData.length === 0) {
+                diffBlocks.push(`diff --git a/${relPath} b/${relPath}\nnew file mode 100644\n--- /dev/null\n+++ b/${relPath}`);
+                continue;
+            }
+
+            // 二进制文件检测：前 8000 字节若包含 0 字节则视为二进制
+            const isBinary = fileData.slice(0, 8000).includes(0);
+            if (isBinary) {
+                diffBlocks.push(`diff --git a/${relPath} b/${relPath}\nnew file mode 100644\nBinary files /dev/null and b/${relPath} differ`);
+                continue;
+            }
+
+            const text = Buffer.from(fileData).toString('utf8');
+            const lines = text.split(/\r?\n/);
+            const truncatedLines = lines.slice(0, 300);
+            const addedLines = truncatedLines.map(line => `+${line}`).join('\n');
+            diffBlocks.push(
+                `diff --git a/${relPath} b/${relPath}\nnew file mode 100644\n--- /dev/null\n+++ b/${relPath}\n@@ -0,0 +1,${truncatedLines.length} @@\n${addedLines}`
+            );
+        } catch {
+            // 忽略文件不存在或无读取权限等异常
+        }
+    }
+
+    return diffBlocks.join('\n');
+}
+
+interface FileDiffBlock {
+    file: string;
+    content: string;
+}
+
+function processDiffBlocks(diffText: string, maxChars: number): string {
+    if (!diffText || diffText.trim() === '') {
+        return '';
+    }
+
+    const lines = diffText.split(/\r?\n/);
+    const blocks: FileDiffBlock[] = [];
+    let currentFile = '';
+    let currentLines: string[] = [];
+
+    for (const line of lines) {
+        if (line.startsWith('diff --git ')) {
+            if (currentLines.length > 0) {
+                blocks.push({
+                    file: currentFile || '未知文件',
+                    content: currentLines.join('\n')
+                });
+                currentLines = [];
+            }
+            const match = line.match(/^diff --git a\/(.*?) b\/(.*?)$/);
+            currentFile = match ? match[2] : line.replace('diff --git ', '').trim();
+        }
+        currentLines.push(line);
+    }
+
+    if (currentLines.length > 0) {
+        blocks.push({
+            file: currentFile || '未知文件',
+            content: currentLines.join('\n')
+        });
+    }
+
+    const uniqueFiles = Array.from(new Set(blocks.map(b => b.file).filter(Boolean)));
+    const fileListSummary = [
+        `【变更文件清单】（共 ${uniqueFiles.length} 个文件，生成备注时必须全部覆盖）：`,
+        ...uniqueFiles.map((f, i) => `${i + 1}. ${f}`)
+    ].join('\n');
+
+    const fullDiffText = blocks.map(b => b.content).join('\n');
+    const totalLengthWithSummary = fileListSummary.length + fullDiffText.length + 10;
+    if (totalLengthWithSummary <= maxChars) {
+        return `${fileListSummary}\n\n【代码差异详情】：\n${fullDiffText}`;
+    }
+
+    const overhead = fileListSummary.length + 100;
+    const availableChars = Math.max(2000, maxChars - overhead);
+    const perFileLimit = Math.max(500, Math.floor(availableChars / (blocks.length || 1)));
+
+    const balancedBlocks = blocks.map(b => {
+        if (b.content.length <= perFileLimit) {
+            return b.content;
+        }
+        return `${b.content.slice(0, perFileLimit)}\n... [该文件改动较长，已保留核心差异]`;
+    });
+
+    return `${fileListSummary}\n\n【代码差异详情】：\n${balancedBlocks.join('\n')}`;
 }
 
 export function deactivate() {}

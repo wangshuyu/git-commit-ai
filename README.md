@@ -11,13 +11,14 @@
 根据代码实现（[src/extension.ts](file:///e:/Gitee/ai-commit/src/extension.ts)）：
 
 1. **依赖检测**：读取 VS Code 内置 `vscode.git` 扩展与当前打开的工作区仓库。 
-2. **两级 Diff 提取机制**：
-   - **优先工作区未暂存修改**：执行 `repo.diff(false)`，免去频繁手动点击 `+` 暂存的操作；
-   - **暂存区降级兜底**：若未暂存内容为空，自动检测暂存区修改 `repo.diff(true)`；
-   - **截断与保护**：截取前 6000 字符的 Diff 内容发送，防止上下文超长。
+2. **多源 Diff 整合与均衡机制**：
+   - **全面收集**：自动合并工作区已暂存改动 `repo.diff(true)`、未暂存改动 `repo.diff(false)` 及未跟踪新增文件，保证修改一个不漏；
+   - **变更清单前置**：自动解析生成所有涉及的【变更文件清单】，强制模型全面覆盖所有文件；
+   - **智能按文件均衡截断**：默认限制 20000 字符（可配置），多文件超长时按文件独立分配额度，杜绝后排文件被粗暴砍断。
 3. **Prompt 规范要求**：
    - 必须使用中文（简体中文）；
-   - 严格遵循 **Conventional Commits** 规范（如 `feat: ...`, `fix: ...`, `refactor: ...` 等）；
+   - 严格遵循 **Conventional Commits** 规范；
+   - 多文件修改时首行输出总体概括，并在后续换行逐项列出所有文件的修改要点，严禁遗漏任何文件；
    - 仅输出提交信息纯文本，严禁包含任何前言、解释、Markdown 代码块或多余废话。
 4. **模型请求与状态交互**：
    - 点击时设置上下文 `gitAiCommit.isGenerating = true`，按钮变为转圈等待状态（`$(loading~spin)`），防止重复点击；
@@ -36,6 +37,7 @@
 | `gitAiCommit.apiUrl` | `string` | `https://api.openai.com/v1/chat/completions` | 兼容 OpenAI 协议的 API 全路径地址 |
 | `gitAiCommit.apiKey` | `string` | `""` | API 密钥（本地 `localhost` / `127.0.0.1` 请求可留空） |
 | `gitAiCommit.model` | `string` | `""` | 调用的模型名称（例如 `gpt-4o-mini`、`deepseek-chat`、`Qwen/Qwen2.5-Coder-7B-Instruct` 等） |
+| `gitAiCommit.maxDiffLength` | `number` | `20000` | 发送给模型的 Diff 最大字符数限制 |
 | `gitAiCommit.prompt` | `string` | 预设的中文 Conventional Commits 模板 | 自定义生成提示词模板。支持 `{diff}` 占位符（若不写则自动追加在末尾） |
 
 > **注意**：如果 `apiUrl` 不是本地地址（不含 `localhost` 或 `127.0.0.1`），插件会校验 `apiKey` 不能为空。插件同时向前兼容旧版 `aiCommit.*` 配置。

@@ -2,7 +2,7 @@
   "name": "shuyu-ai-commit",
   "displayName": "shuyu - AI Commit",
   "description": "一键分析本地未暂存修改并生成 Commit 备注",
-  "version": "1.0.6",
+  "version": "1.0.8",
   "publisher": "MogoVsixRightMenu1",
   "icon": "icon.png",
   "repository": {
@@ -70,8 +70,13 @@
         "gitAiCommit.prompt": {
           "type": "string",
           "editPresentation": "multilineText",
-          "default": "你是一个专业的代码审查助手。请根据以下代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。\n\n要求：\n1. 语言必须为中文（简体中文）。\n2. 遵循 Conventional Commits 规范，例如：\n   feat: 增加用户登录接口\n   fix: 修复订单金额计算错误\n   refactor: 优化商品列表查询性能\n3. 概括核心修改内容，直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记或多余废话。\n\n代码差异内容如下：\n{diff}",
+          "default": "你是一个专业的代码审查助手。请根据以下代码变更文件清单与代码修改差异（git diff），生成一条清晰、规范的 Git Commit 提交备注。\n\n要求：\n1. 语言必须为中文（简体中文）。\n2. 遵循 Conventional Commits 规范，例如：\n   feat: 增加用户登录接口\n   fix: 修复订单金额计算错误\n   refactor: 优化商品列表查询性能\n3. 若涉及多个文件变更：\n   - 第一行输出总体核心概括（遵循 Conventional Commits 规范）；\n   - 随后空一行，逐行详细列出所有文件的具体修改要点（格式为：\"- 文件路径: 修改说明\"）；\n   - 必须全面覆盖清单中的所有变更文件，严禁遗漏任何文件。\n4. 若仅单个简单文件微调，可直接输出单行提交备注。\n5. 直奔主题，只返回备注文本本身，严禁包含任何前言、解释、markdown 标记（禁止用 ``` 包裹）或多余废话。\n\n代码差异内容如下：\n{diff}",
           "description": "自定义提示词模板。支持使用 {diff} 作为代码修改差异的占位符（若不写 {diff} 则默认自动追加在末尾）。"
+        },
+        "gitAiCommit.maxDiffLength": {
+          "type": "number",
+          "default": 20000,
+          "description": "发送给大模型的代码差异（Diff）最大字符限制（默认 20000 字符）。"
         }
       }
     }
