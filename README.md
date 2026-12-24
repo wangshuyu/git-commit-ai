@@ -101,6 +101,28 @@ npm run compile    # 编译打包代码
 3. 自定义策略名，**Repository owner** 填 `wangshuyu`，**Repository** 填 `git-commit-ai`，**Workflow** 填 `publish.yml`，**Environment** 留空。[可信发布使用 OIDC](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing)，无需配置 `VSCE_PAT`。
 4. 在 GitHub 的 **Actions → Build and publish VS Code extension → Run workflow** 选择默认分支并运行。该操作会尝试发布当前版本，市场上已存在的版本会跳过。私有仓库需要在创建策略后 48 小时内完成首次认证。
 
-### 日常发版
+### 在 VS Code 终端发布新版本
 
-准备发布时，在提交前执行 `npm version patch --no-git-tag-version`，然后把 `package.json` 和 `package-lock.json` 随代码一起提交并推送到 GitHub 默认分支。例如，`1.0.8` 会升到 `1.0.9`。发布失败后可在 Actions 重跑失败的任务，无需再次升版。
+平时直接提交并推送代码即可。**版本号不变时，推送只会触发编译和打包。** 准备发布新版时再执行以下步骤。
+
+1. 在 VS Code 中打开项目根目录，也就是包含 `package.json` 的文件夹。
+2. 选择 **终端 → 新建终端**，或按 `Ctrl` + <kbd>&#96;</kbd> 打开终端。Windows 下可以使用 PowerShell。
+3. 运行 `git status -sb`，确认当前分支为 `main`，并检查待提交的文件。`git add .` 会暂存当前目录下所有未被忽略的改动。
+4. 在终端逐行执行以下命令。以从 `1.0.8` 升到 `1.0.9` 为例，后续发版时请将提交信息中的版本号改为第一条命令输出的新版本号。
+
+```powershell
+npm version patch --no-git-tag-version
+git add .
+git commit -m "chore: 发布 1.0.9"
+git push
+```
+
+第一条命令会将补丁版本号加一，并同步更新 `package.json` 和 `package-lock.json`。推送到 `main` 后，GitHub Actions 会自动编译、打包并上传到插件市场。
+
+### 确认发布结果
+
+打开 [GitHub Actions](https://github.com/wangshuyu/git-commit-ai/actions/workflows/publish.yml)，点击对应提交的运行记录。
+
+- `build` 和 `publish` 都成功后，前往 [VS Code 插件市场](https://marketplace.visualstudio.com/items?itemName=MogoVsixRightMenu1.shuyu-ai-commit) 核对版本号。
+- 如果 `publish` 显示 `Skipped`，说明本次没有执行发布。检查推送的分支和 `package.json` 中的版本号是否符合发布条件。
+- 如果发布失败，打开失败步骤查看日志。解决问题后可在 Actions 中重跑失败的任务，无需再次执行升版命令。

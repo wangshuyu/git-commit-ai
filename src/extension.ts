@@ -92,10 +92,12 @@ export function activate(context: vscode.ExtensionContext) {
         } catch (err: any) {
             const errMsg = err?.message || String(err);
             outputChannel.appendLine(`[ERROR] 生成失败: ${errMsg}`);
-            const action = await vscode.window.showErrorMessage(`生成失败: ${errMsg}`, '查看详细日志');
-            if (action === '查看详细日志') {
-                outputChannel.show(true);
-            }
+            // 不等待用户关闭通知，立即进入 finally 恢复生成按钮。
+            void vscode.window.showErrorMessage(`生成失败: ${errMsg}`, '查看详细日志').then(action => {
+                if (action === '查看详细日志') {
+                    outputChannel.show(true);
+                }
+            });
         } finally {
             await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', false);
         }
@@ -174,6 +176,7 @@ async function generateCommitMessage(
     try {
         res = await fetch(apiUrl, {
             method: 'POST',
+            redirect: 'manual',
             headers,
             body: JSON.stringify(payload)
         });
@@ -182,25 +185,10 @@ async function generateCommitMessage(
         throw new Error(`网络连接失败: ${networkErr.message}（请检查 apiUrl 是否可直连或需代理）`);
     }
 
-    if (!res.ok) {
-        let errorDetail = '';
-        try {
-            errorDetail = await res.text();
-            outputChannel.appendLine(`[RESPONSE ERROR] HTTP ${res.status} ${res.statusText}\n${errorDetail}`);
-        } catch (_) {
-            errorDetail = res.statusText;
-        }
-
-        // 尝试从返回的 JSON 中提取清晰的错误消息
-        let parsedMessage = '';
-        try {
-            const parsed = JSON.parse(errorDetail);
-            parsedMessage = parsed?.error?.message || parsed?.message || errorDetail;
-        } catch {
-            parsedMessage = errorDetail;
-        }
-
-        throw new Error(`[HTTP ${res.status}] ${parsedMessage}`);
+    if (res.status !== 200) {
+        // 错误响应可能一直不结束，收到状态码后直接取消读取。
+        void res.body?.cancel().catch(() => {});
+        throw new Error(`[HTTP ${res.status}] ${res.statusText}`.trim());
     }
 
     const data: any = await res.json();
