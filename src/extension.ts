@@ -4,7 +4,7 @@ import * as path from 'path';
 const outputChannel = vscode.window.createOutputChannel('GitCommitAI');
 
 export function activate(context: vscode.ExtensionContext) {
-    const generateHandler = async () => {
+    const generateHandler = async (sourceControl?: vscode.SourceControl) => {
         outputChannel.appendLine(`\n[${new Date().toLocaleTimeString()}] 开始执行生成提交备注...`);
 
         const gitExtension = vscode.extensions.getExtension('vscode.git')?.exports;
@@ -15,35 +15,17 @@ export function activate(context: vscode.ExtensionContext) {
         }
 
         const git = gitExtension.getAPI(1);
-        const repo = git.repositories[0];
-        if (!repo) {
+        if (!git.repositories.length) {
             outputChannel.appendLine('[ERROR] 当前工作区没有打开的 Git 仓库');
             vscode.window.showErrorMessage('当前工作区没有打开的 Git 仓库');
             return;
         }
 
-        // 核心：抓取暂存区修改 diff(true)、未暂存修改 diff(false) 与未跟踪新增文件并合并
-        let stagedDiff = await repo.diff(true);
-        let unstagedDiff = await repo.diff(false);
-        let untrackedDiff = await getUntrackedDiff(repo);
-        let diff = [stagedDiff, unstagedDiff, untrackedDiff].filter(d => Boolean(d && d.trim())).join('\n');
-
-        // 若仍为空，尝试刷新一次 Git 状态并二次检查（防 VS Code Git 扩展未及时刷新）
-        if (!diff || diff.trim() === '') {
-            if (typeof repo.status === 'function') {
-                await repo.status();
-                stagedDiff = await repo.diff(true);
-                unstagedDiff = await repo.diff(false);
-                untrackedDiff = await getUntrackedDiff(repo);
-                diff = [stagedDiff, unstagedDiff, untrackedDiff].filter(d => Boolean(d && d.trim())).join('\n');
-            }
-        }
-
-        if (!diff || diff.trim() === '') {
-            outputChannel.appendLine('[WARN] 当前本地没有任何代码修改 (暂存区、未暂存与未跟踪均为空)');
-            vscode.window.showWarningMessage('当前本地没有任何代码修改！');
+        const repo = await selectRepository(git, sourceControl?.rootUri);
+        if (!repo) {
             return;
         }
+        outputChannel.appendLine(`[Git] 仓库: ${repo.rootUri.fsPath}`);
 
         const config = vscode.workspace.getConfiguration('gitAiCommit');
         const legacyConfig = vscode.workspace.getConfiguration('aiCommit');
@@ -76,16 +58,25 @@ export function activate(context: vscode.ExtensionContext) {
         outputChannel.appendLine(`[CONFIG] apiUrl: ${apiUrl}`);
         outputChannel.appendLine(`[CONFIG] model: ${model || '(未指定)'}`);
         outputChannel.appendLine(`[CONFIG] apiKey: ${maskedKey}`);
-        outputChannel.appendLine(`[INFO] diff 原始字符长度: ${diff.length}, 限制长度: ${maxDiffLength}`);
-
-        if (!apiKey && !apiUrl.includes('localhost') && !apiUrl.includes('127.0.0.1')) {
-            outputChannel.appendLine('[ERROR] 非本地请求必须配置 gitAiCommit.apiKey');
-            vscode.window.showErrorMessage('请先在 VS Code 设置中配置 gitAiCommit.apiKey');
-            return;
-        }
 
         await vscode.commands.executeCommand('setContext', 'gitAiCommit.isGenerating', true);
         try {
+            // 先刷新文件列表，即使已有跟踪文件的 diff，也要收集刚新增的文件。
+            await repo.status();
+            const staged = await repo.diff(true);
+            const unstaged = await repo.diff(false);
+            const untracked = await getUntrackedDiff(repo);
+            const diff = [staged, unstaged, untracked].filter(d => d?.trim()).join('\n');
+            outputChannel.appendLine(`[Git] 差异字符数：已暂存 ${staged.length}，未暂存 ${unstaged.length}，新增 ${untracked.length}`);
+            if (!diff) {
+                const warning = `仓库 ${repo.rootUri.fsPath} 没有可用的 Git 差异，请检查文件是否已保存、被忽略或隐藏。`;
+                outputChannel.appendLine(`[WARN] ${warning}`);
+                vscode.window.showWarningMessage(warning);
+                return;
+            }
+            if (!apiKey && !apiUrl.includes('localhost') && !apiUrl.includes('127.0.0.1')) {
+                throw new Error('请先在 VS Code 设置中配置 gitAiCommit.apiKey');
+            }
             const message = await generateCommitMessage(apiUrl, apiKey, model, diff, promptTemplate, maxDiffLength);
             repo.inputBox.value = message;
             outputChannel.appendLine(`[SUCCESS] 成功生成备注并填入输入框: \n${message}`);
@@ -201,20 +192,53 @@ async function generateCommitMessage(
     return content.trim();
 }
 
-async function getUntrackedDiff(repo: any): Promise<string> {
-    const untrackedChanges: any[] = repo?.state?.untrackedChanges || [];
-    if (!untrackedChanges.length) {
-        return '';
+async function selectRepository(git: any, rootUri?: vscode.Uri) {
+    const repos = git.repositories;
+    if (rootUri) {
+        const repo = repos.find((r: any) => r.rootUri.fsPath === rootUri.fsPath);
+        if (!repo) {
+            vscode.window.showWarningMessage(`未找到对应的 Git 仓库：${rootUri.fsPath}`);
+        }
+        return repo;
     }
+    if (repos.length === 1) {
+        return repos[0];
+    }
+    const selected = repos.filter((r: any) => r.ui?.selected);
+    if (selected.length === 1) {
+        return selected[0];
+    }
+    const active = vscode.window.activeTextEditor?.document.uri;
+    const current = active && git.getRepository(active);
+    if (current) {
+        return current;
+    }
+    const roots: string[] = repos.map((r: any) => r.rootUri.fsPath);
+    const choice = await vscode.window.showQuickPick(roots, { placeHolder: '选择要生成提交信息的 Git 仓库' });
+    return repos.find((r: any) => r.rootUri.fsPath === choice);
+}
+
+async function getUntrackedDiff(repo: any): Promise<string> {
+    // vscode.git API v1 的 Status.UNTRACKED = 7。mixed 模式把新文件放在 workingTreeChanges。
+    const UNTRACKED = 7;
+    const { untrackedChanges = [], workingTreeChanges = [] } = repo.state;
+    const changes = [...untrackedChanges, ...workingTreeChanges.filter((c: any) => c.status === UNTRACKED)];
+    const seen = new Set<string>();
 
     const diffBlocks: string[] = [];
-    for (const change of untrackedChanges) {
-        if (!change?.uri) {
+    for (const change of changes) {
+        if (!change?.uri || seen.has(change.uri.fsPath)) {
             continue;
         }
+        seen.add(change.uri.fsPath);
 
         try {
             const relPath = path.relative(repo.rootUri.fsPath, change.uri.fsPath).replace(/\\/g, '/');
+            const stat = await vscode.workspace.fs.stat(change.uri);
+            if (stat.type & vscode.FileType.SymbolicLink) {
+                diffBlocks.push(`diff --git a/${relPath} b/${relPath}\nnew file mode 120000`);
+                continue;
+            }
             const fileData = await vscode.workspace.fs.readFile(change.uri);
             if (fileData.length === 0) {
                 diffBlocks.push(`diff --git a/${relPath} b/${relPath}\nnew file mode 100644\n--- /dev/null\n+++ b/${relPath}`);
@@ -235,8 +259,8 @@ async function getUntrackedDiff(repo: any): Promise<string> {
             diffBlocks.push(
                 `diff --git a/${relPath} b/${relPath}\nnew file mode 100644\n--- /dev/null\n+++ b/${relPath}\n@@ -0,0 +1,${truncatedLines.length} @@\n${addedLines}`
             );
-        } catch {
-            // 忽略文件不存在或无读取权限等异常
+        } catch (err) {
+            outputChannel.appendLine(`[WARN] 无法读取新增文件 ${change.uri.fsPath}: ${err}`);
         }
     }
 
