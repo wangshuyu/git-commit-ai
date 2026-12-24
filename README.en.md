@@ -1,4 +1,4 @@
-# GitCommitAI
+# GitCommitAI - shuyu
 
 GitCommitAI is a VS Code extension that uses AI to turn local changes into Chinese Git commit messages following the Conventional Commits specification. Click ✨ in Source Control to generate a message, then review and edit it before committing manually.
 

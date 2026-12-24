@@ -1,4 +1,4 @@
-# GitCommitAI
+# GitCommitAI - shuyu
 
 GitCommitAI 是一款 VS Code 插件。点击源代码管理面板中的 ✨，AI 会分析本地代码变更，生成符合 Conventional Commits 规范的中文 Git 提交信息并填入输入框。**你可以先检查和编辑，再手动提交。**
 
