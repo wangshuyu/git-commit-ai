@@ -1,13 +1,13 @@
 {
   "name": "shuyu-ai-commit",
-  "displayName": "shuyu - AI Commit",
-  "description": "一键分析本地未暂存修改并生成 Commit 备注",
+  "displayName": "GitCommitAI",
+  "description": "用 AI 分析本地代码变更，一键生成符合 Conventional Commits 规范的中文 Git 提交信息。",
   "version": "1.0.8",
   "publisher": "MogoVsixRightMenu1",
   "icon": "icon.png",
   "repository": {
     "type": "git",
-    "url": "https://gitee.com/wangshuyu/ai-commit.git"
+    "url": "https://github.com/wangshuyu/git-commit-ai.git"
   },
   "engines": {
     "vscode": "^1.80.0"
@@ -18,21 +18,27 @@
   ],
   "activationEvents": [],
   "main": "./dist/extension.js",
+  "files": [
+    "dist/extension.js",
+    "icon.png",
+    "README.md",
+    "README.en.md"
+  ],
   "contributes": {
     "commands": [
       {
         "command": "shuyu-ai-commit.generate",
-        "title": "shuyu - AI Commit: AI 生成提交备注",
+        "title": "GitCommitAI: 生成 Git 提交信息",
         "icon": "$(sparkle)"
       },
       {
         "command": "shuyu-ai-commit.generating",
-        "title": "shuyu - AI Commit: 正在分析并生成 Commit 备注...",
+        "title": "GitCommitAI: 正在生成 Git 提交信息...",
         "icon": "$(loading~spin)"
       },
       {
         "command": "shuyu-ai-commit.showLog",
-        "title": "shuyu - AI Commit: 查看输出日志"
+        "title": "GitCommitAI: 查看输出日志"
       }
     ],
     "menus": {
@@ -50,7 +56,7 @@
       ]
     },
     "configuration": {
-      "title": "shuyu - AI Commit",
+      "title": "GitCommitAI",
       "properties": {
         "gitAiCommit.apiUrl": {
           "type": "string",

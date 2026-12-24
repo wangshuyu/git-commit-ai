@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 
-const outputChannel = vscode.window.createOutputChannel('Git Ai Commit');
+const outputChannel = vscode.window.createOutputChannel('GitCommitAI');
 
 export function activate(context: vscode.ExtensionContext) {
     const generateHandler = async () => {
@@ -102,7 +102,7 @@ export function activate(context: vscode.ExtensionContext) {
     };
 
     const generatingHandler = () => {
-        vscode.window.showInformationMessage('正在分析并生成 Commit 备注，请稍候...');
+        vscode.window.showInformationMessage('正在生成 Git 提交信息，请稍候...');
     };
 
     const showLogHandler = () => {
@@ -158,8 +158,8 @@ async function generateCommitMessage(
         headers['Authorization'] = `Bearer ${apiKey}`;
     }
     if (apiUrl.includes('openrouter.ai')) {
-        headers['HTTP-Referer'] = 'https://gitee.com/wangshuyu/ai-commit';
-        headers['X-OpenRouter-Title'] = 'AI Commit';
+        headers['HTTP-Referer'] = 'https://github.com/wangshuyu/git-commit-ai';
+        headers['X-OpenRouter-Title'] = 'GitCommitAI';
     }
 
     const payload = {

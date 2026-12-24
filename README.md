@@ -1,14 +1,14 @@
-# AI Commit (shuyu - AI Commit)
+# GitCommitAI
 
-一款专为 VS Code 设计的轻量级 Git 提交备注生成插件。基于大语言模型自动分析本地代码改动，智能生成规范的中文 Conventional Commits 提交备注，并自动填充至源代码管理输入框（**仅填充文本，绝不自动提交**）。
+GitCommitAI 是一款 VS Code 插件。点击源代码管理面板中的 ✨，AI 会分析本地代码变更，生成符合 Conventional Commits 规范的中文 Git 提交信息并填入输入框。**你可以先检查和编辑，再手动提交。**
 
-**开源仓库**：[https://gitee.com/wangshuyu/ai-commit](https://gitee.com/wangshuyu/ai-commit)
+**开源仓库** [wangshuyu/git-commit-ai](https://github.com/wangshuyu/git-commit-ai)
 
 ---
 
 ## 💡 工作流程与核心机制（Code Workflow）
 
-根据代码实现（[src/extension.ts](file:///e:/Gitee/ai-commit/src/extension.ts)）：
+插件的主要逻辑见 [src/extension.ts](https://github.com/wangshuyu/git-commit-ai/blob/main/src/extension.ts)。
 
 1. **依赖检测**：读取 VS Code 内置 `vscode.git` 扩展与当前打开的工作区仓库。 
 2. **多源 Diff 整合与均衡机制**：
@@ -30,7 +30,7 @@
 
 ## ⚙️ 配置项说明（Configuration）
 
-在 VS Code 设置中搜索 `gitAiCommit`（或 `AI Commit`）即可查看或修改以下选项：
+在 VS Code 设置中搜索 `GitCommitAI` 或 `gitAiCommit` 即可查看或修改以下选项：
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | :--- | :--- | :--- | :--- |
@@ -59,8 +59,10 @@
 
 ### 安装方式
 
+可直接在 [VS Code 插件市场](https://marketplace.visualstudio.com/items?itemName=MogoVsixRightMenu1.shuyu-ai-commit) 安装，也可以使用以下方式。
+
 #### 方式 A：使用 VSIX 安装包
-1. 在项目根目录打包或获取 `shuyu-ai-commit-1.0.6.vsix`；
+1. 下载 [GitHub Actions](https://github.com/wangshuyu/git-commit-ai/actions/workflows/publish.yml) 构建产物 `vsix` 并解压，或在本地打包；
 2. VS Code 中按 `Ctrl + Shift + P` -> 输入并执行 **`Extensions: Install from VSIX...`**；
 3. 选择该 `.vsix` 文件完成安装。
 
@@ -75,7 +77,7 @@ npm run compile    # 编译打包代码
 
 1. 在项目工作区编写或修改代码；
 2. 打开左侧“**源代码管理 (Source Control)**”面板；
-3. 点击上方操作栏的 **✨（AI 生成提交备注）** 按钮；
+3. 点击上方操作栏的 **✨（生成 Git 提交信息）** 按钮；
 4. 插件将自动生成规范的 Commit Message 并填入提交文本框；
 5. 人工核对满意后，正常执行 Commit 即可。
 
@@ -86,4 +88,19 @@ npm run compile    # 编译打包代码
 - `npm run compile`：使用 Webpack 单次构建打包扩展到 `dist/extension.js`；
 - `npm run watch`：开启 Webpack 增量监听构建；
 - `npm run package`：执行生产模式打包压缩并生成隐藏 source-map；
-- `npx @vscode/vsce package`：打包输出 `.vsix` 离线安装包。
+- `npx --yes @vscode/vsce@4.1.1 package --no-dependencies --skip-license --out dist/` 会在 `dist/` 下生成 `.vsix` 离线安装包。打包使用 Node.js 24。
+
+## 自动发布到 VS Code 插件市场
+
+每次向 GitHub 分支推送时，`.github/workflows/publish.yml` 会编译插件并保存 VSIX。只有默认分支的普通推送提高了 `package.json` 中的版本号，才会自动发布。首次创建分支、强制推送和推送标签都不会自动发布。
+
+### 首次配置
+
+1. 把包含工作流的代码推送到 GitHub，确认日常合并代码的分支是仓库默认分支。
+2. 打开 [Marketplace 发布者管理页](https://marketplace.visualstudio.com/manage)，选择 `MogoVsixRightMenu1` → **Trusted Publishing** → **Create**。
+3. 自定义策略名，**Repository owner** 填 `wangshuyu`，**Repository** 填 `git-commit-ai`，**Workflow** 填 `publish.yml`，**Environment** 留空。[可信发布使用 OIDC](https://code.visualstudio.com/api/working-with-extensions/publishing-extension#publish-with-github-actions-and-trusted-publishing)，无需配置 `VSCE_PAT`。
+4. 在 GitHub 的 **Actions → Build and publish VS Code extension → Run workflow** 选择默认分支并运行。该操作会尝试发布当前版本，市场上已存在的版本会跳过。私有仓库需要在创建策略后 48 小时内完成首次认证。
+
+### 日常发版
+
+准备发布时，在提交前执行 `npm version patch --no-git-tag-version`，然后把 `package.json` 和 `package-lock.json` 随代码一起提交并推送到 GitHub 默认分支。例如，`1.0.8` 会升到 `1.0.9`。发布失败后可在 Actions 重跑失败的任务，无需再次升版。

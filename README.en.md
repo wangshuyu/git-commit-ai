@@ -1,14 +1,14 @@
-# AI Commit (shuyu - AI Commit)
+# GitCommitAI
 
-A lightweight VS Code extension that automatically analyzes your local Git changes using Large Language Models (LLMs) and generates standardized Chinese Conventional Commits messages directly into the Source Control input box (**fill only, never auto-commit**).
+GitCommitAI is a VS Code extension that uses AI to turn local changes into Chinese Git commit messages following the Conventional Commits specification. Click ✨ in Source Control to generate a message, then review and edit it before committing manually.
 
-**Repository**: [https://gitee.com/wangshuyu/ai-commit](https://gitee.com/wangshuyu/ai-commit)
+**Repository** [wangshuyu/git-commit-ai](https://github.com/wangshuyu/git-commit-ai)
 
 ---
 
 ## 💡 Code Workflow & Mechanics
 
-Based strictly on [src/extension.ts](file:///e:/Gitee/ai-commit/src/extension.ts):
+See [src/extension.ts](https://github.com/wangshuyu/git-commit-ai/blob/main/src/extension.ts) for the implementation.
 
 1. **Git Integration**: Leverages VS Code's built-in Git extension (`vscode.git`) to access the active workspace repository.
 2. **Multi-Source Diff Collection & Balanced Truncation**:
@@ -30,7 +30,7 @@ Based strictly on [src/extension.ts](file:///e:/Gitee/ai-commit/src/extension.ts
 
 ## ⚙️ Configuration
 
-Search `gitAiCommit` (or `AI Commit`) in VS Code Settings:
+Search for `GitCommitAI` or `gitAiCommit` in VS Code Settings.
 
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
@@ -44,10 +44,12 @@ Search `gitAiCommit` (or `AI Commit`) in VS Code Settings:
 
 ## 📦 Installation & Usage
 
+Install from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MogoVsixRightMenu1.shuyu-ai-commit) or use a VSIX package.
+
 ### Install via VSIX
-1. Package or obtain `shuyu-ai-commit-1.0.6.vsix`;
+1. Download and extract the `vsix` artifact from [GitHub Actions](https://github.com/wangshuyu/git-commit-ai/actions/workflows/publish.yml) or build the package locally.
 2. Open VS Code, press `Ctrl + Shift + P` -> choose **`Extensions: Install from VSIX...`**;
-3. Select `shuyu-ai-commit-1.0.6.vsix` to install.
+3. Select the `.vsix` file to install.
 
 ### Usage
 1. Make code changes in your workspace;
