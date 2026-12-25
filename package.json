@@ -2,7 +2,7 @@
   "name": "shuyu-ai-commit",
   "displayName": "GitCommitAI - shuyu",
   "description": "用 AI 分析本地代码变更，一键生成符合 Conventional Commits 规范的中文 Git 提交信息。",
-  "version": "1.0.11",
+  "version": "1.0.12",
   "publisher": "MogoVsixRightMenu1",
   "icon": "icon.png",
   "repository": {
